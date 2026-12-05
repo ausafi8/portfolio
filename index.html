@@ -1,0 +1,444 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Block Puzzle</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #111827;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    user-select: none;
+}
+
+h1 {
+    color: #38d9ff;
+    margin-top: 20px;
+}
+
+#score {
+    font-size: 26px;
+    color: #ffd43b;
+    margin: 15px;
+}
+
+#board {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 3px;
+    width: min(92vw, 400px);
+    aspect-ratio: 1;
+    margin: auto;
+    background: #263449;
+    padding: 5px;
+    border-radius: 8px;
+    touch-action: none;
+}
+
+.cell {
+    background: #182337;
+    border-radius: 3px;
+}
+
+.cell.filled {
+    background: #20c8f5;
+    box-shadow: inset 0 0 4px #ffffff66;
+}
+
+.cell.preview {
+    background: #62e6a5;
+}
+
+#pieces {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 15px;
+    margin: 35px auto;
+    min-height: 110px;
+}
+
+.piece {
+    display: grid;
+    grid-template-columns: repeat(4, 20px);
+    grid-template-rows: repeat(4, 20px);
+    gap: 3px;
+    padding: 5px;
+    touch-action: none;
+    cursor: grab;
+}
+
+.mini {
+    width: 20px;
+    height: 20px;
+    border-radius: 3px;
+}
+
+.mini.active {
+    background: #20c8f5;
+}
+
+button {
+    padding: 12px 25px;
+    border: none;
+    border-radius: 8px;
+    background: #20c8f5;
+    font-weight: bold;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+#message {
+    margin: 15px;
+    color: #ffd43b;
+    min-height: 20px;
+}
+
+#dragPiece {
+    position: fixed;
+    display: none;
+    pointer-events: none;
+    z-index: 10;
+    grid-template-columns: repeat(4, 24px);
+    grid-template-rows: repeat(4, 24px);
+    gap: 3px;
+    opacity: .9;
+    transform: translate(-50%, -50%);
+}
+</style>
+</head>
+
+<body>
+
+<h1>BLOCK PUZZLE</h1>
+
+<div id="score">Score: 0</div>
+
+<div id="board"></div>
+
+<div id="message">Drag blocks onto the board!</div>
+
+<div id="pieces"></div>
+
+<div id="dragPiece"></div>
+
+<button onclick="restart()">RESTART</button>
+
+<script>
+const SIZE = 10;
+
+const shapes = [
+    [[1]],
+    [[1,1]],
+    [[1],[1]],
+    [[1,1,1]],
+    [[1],[1],[1]],
+    [[1,1],[1,1]],
+    [[1,0],[1,1]],
+    [[0,1],[1,1]],
+    [[1,1,1],[0,1,0]],
+    [[1,1,1,1]],
+    [[1],[1],[1],[1]],
+    [[1,1,1],[1,0,0]],
+    [[1,1,0],[0,1,1]]
+];
+
+let board = [];
+let score = 0;
+let pieces = [];
+let selected = null;
+let dragShape = null;
+
+const boardEl = document.getElementById("board");
+const piecesEl = document.getElementById("pieces");
+const dragEl = document.getElementById("dragPiece");
+
+function restart() {
+    board = Array.from(
+        {length: SIZE},
+        () => Array(SIZE).fill(0)
+    );
+
+    score = 0;
+    selected = null;
+    dragShape = null;
+
+    document.getElementById("message").textContent =
+        "Drag blocks onto the board!";
+
+    updateScore();
+    renderBoard();
+    generatePieces();
+}
+
+function updateScore() {
+    document.getElementById("score").textContent =
+        "Score: " + score;
+}
+
+function renderBoard() {
+    boardEl.innerHTML = "";
+
+    for (let y = 0; y < SIZE; y++) {
+        for (let x = 0; x < SIZE; x++) {
+            const cell = document.createElement("div");
+
+            cell.className = "cell";
+
+            if (board[y][x]) {
+                cell.classList.add("filled");
+            }
+
+            cell.dataset.x = x;
+            cell.dataset.y = y;
+
+            boardEl.appendChild(cell);
+        }
+    }
+}
+
+function generatePieces() {
+    pieces = [];
+
+    for (let i = 0; i < 3; i++) {
+        const shape = shapes[
+            Math.floor(Math.random() * shapes.length)
+        ];
+
+        pieces.push(shape);
+    }
+
+    renderPieces();
+    checkGameOver();
+}
+
+function renderPieces() {
+    piecesEl.innerHTML = "";
+
+    pieces.forEach((shape, index) => {
+        if (!shape) {
+            const empty = document.createElement("div");
+            empty.style.width = "100px";
+            piecesEl.appendChild(empty);
+            return;
+        }
+
+        const piece = document.createElement("div");
+        piece.className = "piece";
+        piece.dataset.index = index;
+
+        for (let y = 0; y < 4; y++) {
+            for (let x = 0; x < 4; x++) {
+                const block = document.createElement("div");
+                block.className = "mini";
+
+                if (shape[y] && shape[y][x]) {
+                    block.classList.add("active");
+                }
+
+                piece.appendChild(block);
+            }
+        }
+
+        piece.addEventListener("pointerdown", e => {
+            e.preventDefault();
+
+            selected = index;
+            dragShape = shape;
+
+            dragEl.innerHTML = "";
+            dragEl.style.display = "grid";
+
+            for (let y = 0; y < 4; y++) {
+                for (let x = 0; x < 4; x++) {
+                    const block = document.createElement("div");
+
+                    if (shape[y] && shape[y][x]) {
+                        block.style.background = "#20c8f5";
+                        block.style.borderRadius = "3px";
+                    }
+
+                    dragEl.appendChild(block);
+                }
+            }
+
+            moveDrag(e.clientX, e.clientY);
+        });
+
+        piecesEl.appendChild(piece);
+    });
+}
+
+function moveDrag(x, y) {
+    dragEl.style.left = x + "px";
+    dragEl.style.top = y + "px";
+}
+
+document.addEventListener("pointermove", e => {
+    if (selected !== null) {
+        moveDrag(e.clientX, e.clientY);
+        showPreview(e.clientX, e.clientY);
+    }
+});
+
+function getBoardPosition(x, y) {
+    const rect = boardEl.getBoundingClientRect();
+
+    const cellSize = rect.width / SIZE;
+
+    return {
+        x: Math.floor((x - rect.left) / cellSize),
+        y: Math.floor((y - rect.top) / cellSize)
+    };
+}
+
+function canPlace(shape, x, y) {
+    for (let sy = 0; sy < shape.length; sy++) {
+        for (let sx = 0; sx < shape[sy].length; sx++) {
+            if (!shape[sy][sx]) continue;
+
+            const bx = x + sx;
+            const by = y + sy;
+
+            if (
+                bx < 0 || bx >= SIZE ||
+                by < 0 || by >= SIZE ||
+                board[by][bx]
+            ) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+function showPreview(px, py) {
+    document.querySelectorAll(".cell").forEach(cell => {
+        cell.classList.remove("preview");
+    });
+
+    const pos = getBoardPosition(px, py);
+
+    if (!canPlace(dragShape, pos.x, pos.y)) return;
+
+    for (let sy = 0; sy < dragShape.length; sy++) {
+        for (let sx = 0; sx < dragShape[sy].length; sx++) {
+            if (!dragShape[sy][sx]) continue;
+
+            const cell = boardEl.querySelector(
+                `[data-x="${pos.x + sx}"][data-y="${pos.y + sy}"]`
+            );
+
+            if (cell) cell.classList.add("preview");
+        }
+    }
+}
+
+document.addEventListener("pointerup", e => {
+    if (selected === null) return;
+
+    const pos = getBoardPosition(e.clientX, e.clientY);
+
+    if (canPlace(dragShape, pos.x, pos.y)) {
+        placePiece(dragShape, pos.x, pos.y);
+        pieces[selected] = null;
+
+        const finished = pieces.every(p => p === null);
+
+        if (finished) {
+            generatePieces();
+        } else {
+            renderPieces();
+            checkGameOver();
+        }
+    }
+
+    selected = null;
+    dragShape = null;
+    dragEl.style.display = "none";
+
+    document.querySelectorAll(".cell").forEach(cell => {
+        cell.classList.remove("preview");
+    });
+});
+
+function placePiece(shape, x, y) {
+    for (let sy = 0; sy < shape.length; sy++) {
+        for (let sx = 0; sx < shape[sy].length; sx++) {
+            if (shape[sy][sx]) {
+                board[y + sy][x + sx] = 1;
+                score += 10;
+            }
+        }
+    }
+
+    clearLines();
+    updateScore();
+    renderBoard();
+}
+
+function clearLines() {
+    let rows = [];
+    let cols = [];
+
+    for (let y = 0; y < SIZE; y++) {
+        if (board[y].every(v => v === 1)) {
+            rows.push(y);
+        }
+    }
+
+    for (let x = 0; x < SIZE; x++) {
+        if (board.every(row => row[x] === 1)) {
+            cols.push(x);
+        }
+    }
+
+    rows.forEach(y => {
+        board[y] = Array(SIZE).fill(0);
+    });
+
+    cols.forEach(x => {
+        for (let y = 0; y < SIZE; y++) {
+            board[y][x] = 0;
+        }
+    });
+
+    score += (rows.length + cols.length) * 100;
+}
+
+function checkGameOver() {
+    const possible = pieces.some(shape => {
+        if (!shape) return false;
+
+        for (let y = 0; y < SIZE; y++) {
+            for (let x = 0; x < SIZE; x++) {
+                if (canPlace(shape, x, y)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    });
+
+    if (!possible) {
+        document.getElementById("message").textContent =
+            "GAME OVER! Press Restart";
+    }
+}
+
+restart();
+</script>
+
+</body>
+</html>
