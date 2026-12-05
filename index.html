@@ -2,443 +2,280 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Block Puzzle</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<style>
-* {
-    box-sizing: border-box;
-}
+    <title>Your Name | Professional Video Editor</title>
 
-body {
-    margin: 0;
-    background: #111827;
-    color: white;
-    font-family: Arial, sans-serif;
-    text-align: center;
-    user-select: none;
-}
+    <link rel="stylesheet" href="style.css">
 
-h1 {
-    color: #38d9ff;
-    margin-top: 20px;
-}
-
-#score {
-    font-size: 26px;
-    color: #ffd43b;
-    margin: 15px;
-}
-
-#board {
-    display: grid;
-    grid-template-columns: repeat(10, 1fr);
-    gap: 3px;
-    width: min(92vw, 400px);
-    aspect-ratio: 1;
-    margin: auto;
-    background: #263449;
-    padding: 5px;
-    border-radius: 8px;
-    touch-action: none;
-}
-
-.cell {
-    background: #182337;
-    border-radius: 3px;
-}
-
-.cell.filled {
-    background: #20c8f5;
-    box-shadow: inset 0 0 4px #ffffff66;
-}
-
-.cell.preview {
-    background: #62e6a5;
-}
-
-#pieces {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 15px;
-    margin: 35px auto;
-    min-height: 110px;
-}
-
-.piece {
-    display: grid;
-    grid-template-columns: repeat(4, 20px);
-    grid-template-rows: repeat(4, 20px);
-    gap: 3px;
-    padding: 5px;
-    touch-action: none;
-    cursor: grab;
-}
-
-.mini {
-    width: 20px;
-    height: 20px;
-    border-radius: 3px;
-}
-
-.mini.active {
-    background: #20c8f5;
-}
-
-button {
-    padding: 12px 25px;
-    border: none;
-    border-radius: 8px;
-    background: #20c8f5;
-    font-weight: bold;
-    cursor: pointer;
-    font-size: 16px;
-}
-
-#message {
-    margin: 15px;
-    color: #ffd43b;
-    min-height: 20px;
-}
-
-#dragPiece {
-    position: fixed;
-    display: none;
-    pointer-events: none;
-    z-index: 10;
-    grid-template-columns: repeat(4, 24px);
-    grid-template-rows: repeat(4, 24px);
-    gap: 3px;
-    opacity: .9;
-    transform: translate(-50%, -50%);
-}
-</style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 
 <body>
 
-<h1>BLOCK PUZZLE</h1>
-
-<div id="score">Score: 0</div>
-
-<div id="board"></div>
-
-<div id="message">Drag blocks onto the board!</div>
-
-<div id="pieces"></div>
-
-<div id="dragPiece"></div>
-
-<button onclick="restart()">RESTART</button>
-
-<script>
-const SIZE = 10;
-
-const shapes = [
-    [[1]],
-    [[1,1]],
-    [[1],[1]],
-    [[1,1,1]],
-    [[1],[1],[1]],
-    [[1,1],[1,1]],
-    [[1,0],[1,1]],
-    [[0,1],[1,1]],
-    [[1,1,1],[0,1,0]],
-    [[1,1,1,1]],
-    [[1],[1],[1],[1]],
-    [[1,1,1],[1,0,0]],
-    [[1,1,0],[0,1,1]]
-];
-
-let board = [];
-let score = 0;
-let pieces = [];
-let selected = null;
-let dragShape = null;
-
-const boardEl = document.getElementById("board");
-const piecesEl = document.getElementById("pieces");
-const dragEl = document.getElementById("dragPiece");
-
-function restart() {
-    board = Array.from(
-        {length: SIZE},
-        () => Array(SIZE).fill(0)
-    );
-
-    score = 0;
-    selected = null;
-    dragShape = null;
-
-    document.getElementById("message").textContent =
-        "Drag blocks onto the board!";
-
-    updateScore();
-    renderBoard();
-    generatePieces();
-}
-
-function updateScore() {
-    document.getElementById("score").textContent =
-        "Score: " + score;
-}
-
-function renderBoard() {
-    boardEl.innerHTML = "";
-
-    for (let y = 0; y < SIZE; y++) {
-        for (let x = 0; x < SIZE; x++) {
-            const cell = document.createElement("div");
-
-            cell.className = "cell";
-
-            if (board[y][x]) {
-                cell.classList.add("filled");
-            }
-
-            cell.dataset.x = x;
-            cell.dataset.y = y;
-
-            boardEl.appendChild(cell);
-        }
-    }
-}
-
-function generatePieces() {
-    pieces = [];
-
-    for (let i = 0; i < 3; i++) {
-        const shape = shapes[
-            Math.floor(Math.random() * shapes.length)
-        ];
-
-        pieces.push(shape);
-    }
-
-    renderPieces();
-    checkGameOver();
-}
-
-function renderPieces() {
-    piecesEl.innerHTML = "";
-
-    pieces.forEach((shape, index) => {
-        if (!shape) {
-            const empty = document.createElement("div");
-            empty.style.width = "100px";
-            piecesEl.appendChild(empty);
-            return;
-        }
-
-        const piece = document.createElement("div");
-        piece.className = "piece";
-        piece.dataset.index = index;
-
-        for (let y = 0; y < 4; y++) {
-            for (let x = 0; x < 4; x++) {
-                const block = document.createElement("div");
-                block.className = "mini";
-
-                if (shape[y] && shape[y][x]) {
-                    block.classList.add("active");
-                }
-
-                piece.appendChild(block);
-            }
-        }
-
-        piece.addEventListener("pointerdown", e => {
-            e.preventDefault();
-
-            selected = index;
-            dragShape = shape;
-
-            dragEl.innerHTML = "";
-            dragEl.style.display = "grid";
-
-            for (let y = 0; y < 4; y++) {
-                for (let x = 0; x < 4; x++) {
-                    const block = document.createElement("div");
-
-                    if (shape[y] && shape[y][x]) {
-                        block.style.background = "#20c8f5";
-                        block.style.borderRadius = "3px";
-                    }
-
-                    dragEl.appendChild(block);
-                }
-            }
-
-            moveDrag(e.clientX, e.clientY);
-        });
-
-        piecesEl.appendChild(piece);
-    });
-}
-
-function moveDrag(x, y) {
-    dragEl.style.left = x + "px";
-    dragEl.style.top = y + "px";
-}
-
-document.addEventListener("pointermove", e => {
-    if (selected !== null) {
-        moveDrag(e.clientX, e.clientY);
-        showPreview(e.clientX, e.clientY);
-    }
-});
-
-function getBoardPosition(x, y) {
-    const rect = boardEl.getBoundingClientRect();
-
-    const cellSize = rect.width / SIZE;
-
-    return {
-        x: Math.floor((x - rect.left) / cellSize),
-        y: Math.floor((y - rect.top) / cellSize)
-    };
-}
-
-function canPlace(shape, x, y) {
-    for (let sy = 0; sy < shape.length; sy++) {
-        for (let sx = 0; sx < shape[sy].length; sx++) {
-            if (!shape[sy][sx]) continue;
-
-            const bx = x + sx;
-            const by = y + sy;
-
-            if (
-                bx < 0 || bx >= SIZE ||
-                by < 0 || by >= SIZE ||
-                board[by][bx]
-            ) {
-                return false;
-            }
-        }
-    }
-
-    return true;
-}
-
-function showPreview(px, py) {
-    document.querySelectorAll(".cell").forEach(cell => {
-        cell.classList.remove("preview");
-    });
-
-    const pos = getBoardPosition(px, py);
-
-    if (!canPlace(dragShape, pos.x, pos.y)) return;
-
-    for (let sy = 0; sy < dragShape.length; sy++) {
-        for (let sx = 0; sx < dragShape[sy].length; sx++) {
-            if (!dragShape[sy][sx]) continue;
-
-            const cell = boardEl.querySelector(
-                `[data-x="${pos.x + sx}"][data-y="${pos.y + sy}"]`
-            );
-
-            if (cell) cell.classList.add("preview");
-        }
-    }
-}
-
-document.addEventListener("pointerup", e => {
-    if (selected === null) return;
-
-    const pos = getBoardPosition(e.clientX, e.clientY);
-
-    if (canPlace(dragShape, pos.x, pos.y)) {
-        placePiece(dragShape, pos.x, pos.y);
-        pieces[selected] = null;
-
-        const finished = pieces.every(p => p === null);
-
-        if (finished) {
-            generatePieces();
-        } else {
-            renderPieces();
-            checkGameOver();
-        }
-    }
-
-    selected = null;
-    dragShape = null;
-    dragEl.style.display = "none";
-
-    document.querySelectorAll(".cell").forEach(cell => {
-        cell.classList.remove("preview");
-    });
-});
-
-function placePiece(shape, x, y) {
-    for (let sy = 0; sy < shape.length; sy++) {
-        for (let sx = 0; sx < shape[sy].length; sx++) {
-            if (shape[sy][sx]) {
-                board[y + sy][x + sx] = 1;
-                score += 10;
-            }
-        }
-    }
-
-    clearLines();
-    updateScore();
-    renderBoard();
-}
-
-function clearLines() {
-    let rows = [];
-    let cols = [];
-
-    for (let y = 0; y < SIZE; y++) {
-        if (board[y].every(v => v === 1)) {
-            rows.push(y);
-        }
-    }
-
-    for (let x = 0; x < SIZE; x++) {
-        if (board.every(row => row[x] === 1)) {
-            cols.push(x);
-        }
-    }
-
-    rows.forEach(y => {
-        board[y] = Array(SIZE).fill(0);
-    });
-
-    cols.forEach(x => {
-        for (let y = 0; y < SIZE; y++) {
-            board[y][x] = 0;
-        }
-    });
-
-    score += (rows.length + cols.length) * 100;
-}
-
-function checkGameOver() {
-    const possible = pieces.some(shape => {
-        if (!shape) return false;
-
-        for (let y = 0; y < SIZE; y++) {
-            for (let x = 0; x < SIZE; x++) {
-                if (canPlace(shape, x, y)) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    });
-
-    if (!possible) {
-        document.getElementById("message").textContent =
-            "GAME OVER! Press Restart";
-    }
-}
-
-restart();
-</script>
+    <!-- Navbar -->
+    <header>
+        <nav class="navbar">
+            <a href="#home" class="logo">EDIT<span>OR.</span></a>
+
+            <button class="menu-toggle" id="menuToggle"
+                    aria-label="Toggle navigation" aria-expanded="false">
+                ☰
+            </button>
+
+            <ul class="nav-links" id="navLinks">
+                <li><a href="#home">Home</a></li>
+                <li><a href="#about">About</a></li>
+                <li><a href="#experience">Experience</a></li>
+                <li><a href="#skills">Skills</a></li>
+                <li><a href="#work">My Work</a></li>
+                <li><a href="#contact">Contact</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="hero" id="home">
+
+        <div class="hero-content">
+            <p class="tagline">CREATIVE VIDEO EDITOR</p>
+
+            <h1>
+                Turning Ideas Into
+                <span>Visual Stories.</span>
+            </h1>
+
+            <h2>Professional Video Editor & Visual Storyteller</h2>
+
+            <p class="hero-description">
+                Hi, I'm Your Name. A creative editor with 2.5 years
+                of professional experience at Microsoft.
+                I transform raw footage into engaging visual experiences.
+            </p>
+
+            <div class="hero-buttons">
+                <a href="#work" class="btn">Explore My Work</a>
+                <a href="#contact" class="btn secondary">Hire Me</a>
+            </div>
+        </div>
+
+        <div class="hero-image">
+            <img src="assets/profile.jpg" alt="Video Editor Profile">
+            <div class="image-label">CREATIVE MIND. VISUAL MAGIC.</div>
+        </div>
+
+    </section>
+
+    <!-- About -->
+    <section class="section about" id="about">
+
+        <div class="section-heading">
+            <p>GET TO KNOW ME</p>
+            <h2>About <span>Me</span></h2>
+        </div>
+
+        <div class="about-content">
+
+            <div class="about-text">
+                <h3>Creating Stories That Make An Impact.</h3>
+
+                <p>
+                    I'm a passionate video editor who believes every frame
+                    tells a story. I specialize in transforming ideas and
+                    raw footage into professional, engaging content.
+                </p>
+
+                <p>
+                    I have 2.5 years of professional work experience
+                    at Microsoft, where I developed my creative,
+                    technical and professional skills.
+                </p>
+
+                <p>
+                    My goal is to create visually stunning content
+                    that connects with audiences and communicates
+                    powerful messages.
+                </p>
+
+                <a href="#contact" class="btn">Let's Work Together</a>
+            </div>
+
+            <div class="about-stats">
+                <div class="stat">
+                    <h3>2.5+</h3>
+                    <p>Years Experience</p>
+                </div>
+
+                <div class="stat">
+                    <h3>Microsoft</h3>
+                    <p>Professional Experience</p>
+                </div>
+
+                <div class="stat">
+                    <h3>Creative</h3>
+                    <p>Visual Storytelling</p>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Experience -->
+    <section class="section experience" id="experience">
+
+        <div class="section-heading">
+            <p>MY PROFESSIONAL JOURNEY</p>
+            <h2>Work <span>Experience</span></h2>
+        </div>
+
+        <div class="experience-card">
+            <div class="experience-date">2.5 YEARS</div>
+
+            <div>
+                <h3>Microsoft</h3>
+                <h4>Professional Work Experience</h4>
+
+                <p>
+                    Worked at Microsoft for 2.5 years, gaining
+                    professional workplace experience and developing
+                    valuable technical, creative and collaboration skills.
+                </p>
+
+                <p class="experience-note">
+                    Add your exact job title, department and responsibilities
+                    here to make this section more specific.
+                </p>
+            </div>
+        </div>
+
+    </section>
+
+    <!-- Skills -->
+    <section class="section skills" id="skills">
+
+        <div class="section-heading">
+            <p>WHAT I DO BEST</p>
+            <h2>My <span>Skills</span></h2>
+        </div>
+
+        <div class="skills-grid">
+
+            <div class="skill-card">
+                <span>🎬</span>
+                <h3>Video Editing</h3>
+                <p>Professional editing and storytelling.</p>
+            </div>
+
+            <div class="skill-card">
+                <span>🎨</span>
+                <h3>Color Grading</h3>
+                <p>Creating cinematic colors and moods.</p>
+            </div>
+
+            <div class="skill-card">
+                <span>✨</span>
+                <h3>Motion Graphics</h3>
+                <p>Creative animations and visual effects.</p>
+            </div>
+
+            <div class="skill-card">
+                <span>🎧</span>
+                <h3>Sound Design</h3>
+                <p>Audio editing and sound synchronization.</p>
+            </div>
+
+            <div class="skill-card">
+                <span>📱</span>
+                <h3>Social Media Editing</h3>
+                <p>Reels, shorts and promotional content.</p>
+            </div>
+
+            <div class="skill-card">
+                <span>🎥</span>
+                <h3>Cinematic Editing</h3>
+                <p>Professional cinematic storytelling.</p>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Portfolio -->
+    <section class="section work" id="work">
+
+        <div class="section-heading">
+            <p>MY CREATIVE SHOWCASE</p>
+            <h2>Selected <span>Works</span></h2>
+        </div>
+
+        <div class="work-grid">
+
+            <div class="work-card">
+                <img src="assets/project1.jpg" alt="Cinematic video editing project">
+                <div class="work-info">
+                    <h3>Cinematic Video</h3>
+                    <p>Creative Video Editing</p>
+                    <a href="#" class="project-link">View Project ↗</a>
+                </div>
+            </div>
+
+            <div class="work-card">
+                <img src="assets/project2.jpg" alt="Social media editing project">
+                <div class="work-info">
+                    <h3>Social Media Content</h3>
+                    <p>Reels & Short Videos</p>
+                    <a href="#" class="project-link">View Project ↗</a>
+                </div>
+            </div>
+
+            <div class="work-card">
+                <img src="assets/project3.jpg" alt="Promotional video editing project">
+                <div class="work-info">
+                    <h3>Promotional Video</h3>
+                    <p>Commercial Editing</p>
+                    <a href="#" class="project-link">View Project ↗</a>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Contact -->
+    <section class="section contact" id="contact">
+
+        <div class="section-heading">
+            <p>LET'S CREATE SOMETHING AMAZING</p>
+            <h2>Contact <span>Me</span></h2>
+        </div>
+
+        <p class="contact-text">
+            Have a project in mind? Let's collaborate and bring
+            your creative vision to life.
+        </p>
+
+        <form id="contactForm">
+            <input type="text" id="name" placeholder="Your Name" required>
+            <input type="email" id="email" placeholder="Your Email" required>
+            <textarea id="message" placeholder="Tell me about your project..." required></textarea>
+
+            <button type="submit" class="btn">Send Message</button>
+        </form>
+
+        <div class="social-links">
+            <a href="https://www.instagram.com/" target="_blank">Instagram</a>
+            <a href="https://www.linkedin.com/" target="_blank">LinkedIn</a>
+            <a href="https://www.youtube.com/" target="_blank">YouTube</a>
+        </div>
+
+    </section>
+
+    <footer>
+        <p>© 2026 Your Name. All Rights Reserved.</p>
+        <p>Designed with creativity ❤️</p>
+    </footer>
+
+    <script src="script.js"></script>
 
 </body>
 </html>
